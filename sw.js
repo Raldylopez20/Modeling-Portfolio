@@ -1,7 +1,7 @@
 // Service Worker para Portafolio Raldy Lopez
 // Carga ultra rápida y soporte offline inteligente
 
-const CACHE_NAME = 'raldy-portfolio-v2';
+const CACHE_NAME = 'raldy-portfolio-v7';
 
 const STATIC_SHELL = [
   './',
@@ -11,6 +11,7 @@ const STATIC_SHELL = [
   'about.html',
   'contact.html',
   'style.css',
+  'app.js',
   'https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css',
   'https://cdn.jsdelivr.net/npm/@fancyapps/ui@5.0/dist/fancybox/fancybox.css',
   'https://cdn.jsdelivr.net/npm/@fancyapps/ui@5.0/dist/fancybox/fancybox.umd.js'
@@ -70,7 +71,21 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Resto de recursos (HTML, CSS, JS) -> Stale While Revalidate
+  // HTML -> Network First (siempre trae los últimos cambios y usa caché solo si no hay conexión)
+  if (request.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/')) {
+    event.respondWith(
+      fetch(request).then(networkResponse => {
+        if (networkResponse && networkResponse.status === 200 && request.method === 'GET') {
+          const responseToCache = networkResponse.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(request, responseToCache));
+        }
+        return networkResponse;
+      }).catch(() => caches.match(request))
+    );
+    return;
+  }
+
+  // Resto de recursos (CSS, JS) -> Stale While Revalidate
   event.respondWith(
     caches.match(request).then(cachedResponse => {
       const fetchPromise = fetch(request).then(networkResponse => {
